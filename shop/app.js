@@ -1,3 +1,4 @@
+document.documentElement.style.visibility = "hidden";
 
 const SUPABASE_URL = "https://tovdhcylsajhamscnmdm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q6StOz8xw0PK91aAgPAwyQ_lTRl0rU_";
@@ -652,6 +653,36 @@ document.getElementById("gamePlay").addEventListener("click",async()=>{
  }finally{gameBusy=false;btn.disabled=false;}
 });
 
-loadProducts();
-loadShopBrand();
-loadShopGameConfig();
+function showShopMaintenance(messageText){
+  if(document.getElementById("shopMaintenanceScreen"))return;
+  document.body.innerHTML = '<main id="shopMaintenanceScreen" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#061326;color:#eaf7ff;font-family:Arial,sans-serif;text-align:center"><section style="max-width:520px;padding:32px;border:1px solid #1b7196;border-radius:18px;background:#0b2038;box-shadow:0 12px 40px #0006"><div style="font-size:42px;margin-bottom:12px">🔒</div><h1 style="margin:0 0 12px">HNShop tạm đóng</h1><p style="line-height:1.7">Shop hiện đang được Admin tạm ngừng hoạt động. Vui lòng quay lại sau khi Shop được mở lại.</p><p style="font-size:12px;color:#9bc6df">'+safe(messageText||"")+'</p></section></main>';
+  document.documentElement.style.visibility = "visible";
+  try{db.auth.signOut();}catch(_){}
+}
+async function checkShopSiteEnabled(){
+  const {data,error}=await db.rpc("get_shop_site_status");
+  if(error)throw error;
+  return data===true;
+}
+async function bootShop(){
+  try{
+    if(!(await checkShopSiteEnabled())){
+      showShopMaintenance("");
+      return;
+    }
+    document.documentElement.style.visibility = "visible";
+    loadProducts();
+    loadShopBrand();
+    loadShopGameConfig();
+    setInterval(async()=>{
+      try{
+        if(!(await checkShopSiteEnabled()))showShopMaintenance("");
+      }catch(e){
+        showShopMaintenance("Không thể xác minh trạng thái Shop. Vui lòng thử lại sau.");
+      }
+    },10000);
+  }catch(e){
+    showShopMaintenance("Không thể xác minh trạng thái hoạt động. Vui lòng tải lại trang sau.");
+  }
+}
+bootShop();
