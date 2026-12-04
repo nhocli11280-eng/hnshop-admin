@@ -782,6 +782,9 @@ async function verifyAdmin() {
  $('login').style.display = 'none';
  $('app').style.display = 'block';
  if(role === 'sell') {
+  // Seller tuyệt đối không được nhìn thấy hoặc thao tác công tắc dành riêng cho Admin.
+  $('shopSiteControlPanel')?.classList.add('hidden');
+  $('sellerFullAccessPanel')?.classList.add('hidden');
   const {data:permissions,error:permissionError}=await db.rpc('sell_get_my_permissions');
   if(permissionError) throw permissionError;
   currentSellerPermissions=permissions||{key_stock:false,sell_keys:false,view_orders:false,kick_customers:false};
@@ -799,6 +802,9 @@ async function verifyAdmin() {
   startSellerPermissionRefresh();
   startSellAutoRefresh();
  } else {
+  // Chỉ Admin mới được hiển thị các công tắc quản trị toàn cục.
+  $('shopSiteControlPanel')?.classList.remove('hidden');
+  $('sellerFullAccessPanel')?.classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('hidden'));
   $('sellMonitorNav').classList.add('hidden');
   $('sellMonitor').classList.add('hidden');
