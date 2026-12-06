@@ -686,6 +686,26 @@ function subscribeShopPublicAlert(){
    if(status==="SUBSCRIBED")refreshShopPublicAlert().catch(e=>console.warn("Không cập nhật được cảnh báo Shop",e));
   });
 }
+let shopGreenNoticeChannel=null;
+function renderShopGreenNotice(enabled){
+ const notice=document.getElementById("shopGreenCompletionNotice");
+ if(notice)notice.hidden=!enabled;
+}
+async function refreshShopGreenNotice(){
+ const {data,error}=await db.rpc("get_shop_green_notice_status");
+ if(error)throw error;
+ renderShopGreenNotice(data===true);
+}
+function subscribeShopGreenNotice(){
+ if(shopGreenNoticeChannel)return;
+ shopGreenNoticeChannel=db.channel("shop-green-completion-notice")
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"shop_green_notice_control"},payload=>{
+   renderShopGreenNotice(payload.new?.is_enabled===true);
+  })
+  .subscribe(status=>{
+   if(status==="SUBSCRIBED")refreshShopGreenNotice().catch(e=>console.warn("Không cập nhật được thông báo xanh",e));
+  });
+}
 async function checkShopSiteEnabled(){
   const {data,error}=await db.rpc("get_shop_site_status");
   if(error)throw error;
@@ -703,8 +723,11 @@ async function bootShop(){
     loadShopGameConfig();
     await refreshShopPublicAlert().catch(e=>console.warn('Không tải được cảnh báo Shop',e));
     subscribeShopPublicAlert();
+    await refreshShopGreenNotice().catch(e=>console.warn("Không tải được thông báo xanh",e));
+    subscribeShopGreenNotice();
     setInterval(async()=>{
       refreshShopPublicAlert().catch(e=>console.warn('Không đồng bộ được cảnh báo Shop',e));
+      refreshShopGreenNotice().catch(e=>console.warn('Không đồng bộ được thông báo xanh Shop',e));
       try{
         if(!(await checkShopSiteEnabled()))showShopMaintenance("");
       }catch(e){
