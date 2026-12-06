@@ -342,6 +342,12 @@ tr:hover td{background:rgba(0,145,220,.055)}
 <button id="toggleSellerFullAccessBtn" type="button" class="danger" disabled>TẮT CẤP TOÀN QUYỀN</button>
 <small style="display:block;margin-top:10px;color:#9bc6df">Khi bật, Seller được mở các chức năng Seller hiện có (xem/xử lý đơn Shop, kho key và quản lý khách Shop), không phụ thuộc các quyền lẻ trong mục Phân quyền Seller. Seller không được truy cập mục Phân quyền Seller hoặc tự cấp quyền. Khi tắt, quyền lẻ ban đầu được áp dụng lại.</small>
 </div>
+<div class="panel" id="shopPublicAlertControlPanel" style="margin-top:14px;border:1px solid rgba(239,68,68,.55)">
+<h3 style="color:#ff626f">Thông báo cảnh báo trên Shop</h3>
+<p id="shopPublicAlertControlStatus" aria-live="polite">Đang tải trạng thái thông báo...</p>
+<button id="toggleShopPublicAlertBtn" type="button" class="danger" disabled>BẬT THÔNG BÁO</button>
+<small style="display:block;margin-top:10px;color:#9bc6df">Khi bật, Shop sẽ hiện cảnh báo đỏ: “PHÁT HIỆN 2 MÃ LỖI ĐANG CHỜ XỬ LÍ”. Khi Admin tắt, cảnh báo được gỡ khỏi Shop qua cập nhật Realtime.</small>
+</div>
 <div class="actions" style="margin-bottom:14px">
 <button id="refreshDashboard" class="secondary" type="button">Làm mới tổng quan</button>
 <span id="dashboardUpdated" style="color:#9bc6df;font-size:13px;align-self:center" aria-live="polite"></span>
@@ -707,6 +713,35 @@ async function refreshShopSiteControl(){
  btn.classList.toggle('secondary',!enabled);
  btn.disabled=false;
 }
+async function refreshShopPublicAlertControl(){
+ const status=$('shopPublicAlertControlStatus'),btn=$('toggleShopPublicAlertBtn');
+ if(!status||!btn)return;
+ btn.disabled=true;status.textContent='Đang kiểm tra trạng thái thông báo...';
+ const {data,error}=await db.rpc('get_shop_public_alert_status');
+ if(error)throw error;
+ const enabled=data===true;
+ status.textContent=enabled?'ĐANG BẬT — cảnh báo đỏ đang hiển thị trên Shop.':'ĐANG TẮT — Shop không hiển thị cảnh báo.';
+ btn.textContent=enabled?'TẮT THÔNG BÁO':'BẬT THÔNG BÁO';
+ btn.classList.toggle('danger',enabled);
+ btn.classList.toggle('secondary',!enabled);
+ btn.disabled=false;
+}
+$('toggleShopPublicAlertBtn').onclick=async()=>{
+ const btn=$('toggleShopPublicAlertBtn');
+ const enable=btn.textContent==='BẬT THÔNG BÁO';
+ if(!confirm(enable?'Bật cảnh báo đỏ “Phát hiện 2 mã lỗi đang chờ xử lí” trên Shop?':'Tắt thông báo ngay và gỡ cảnh báo khỏi Shop?'))return;
+ btn.disabled=true;
+ try{
+  const {data,error}=await db.rpc('admin_set_shop_public_alert',{p_enabled:enable});
+  if(error)throw error;
+  await refreshShopPublicAlertControl();
+  message(data?'Đã bật cảnh báo trên Shop.':'Đã tắt cảnh báo; Shop sẽ gỡ thông báo ngay khi nhận cập nhật Realtime.',false);
+ }catch(e){
+  btn.disabled=false;
+  message('Không thay đổi được thông báo Shop: '+(e.message||String(e)),true);
+ }
+};
+
 $('toggleShopSiteBtn').onclick=async()=>{
  const btn=$('toggleShopSiteBtn');
  const currentlyEnabled=btn.textContent==='TẮT SHOP';
@@ -785,6 +820,7 @@ async function verifyAdmin() {
   // Seller tuyệt đối không được nhìn thấy hoặc thao tác công tắc dành riêng cho Admin.
   $('shopSiteControlPanel')?.classList.add('hidden');
   $('sellerFullAccessPanel')?.classList.add('hidden');
+  $('shopPublicAlertControlPanel')?.classList.add('hidden');
   const {data:permissions,error:permissionError}=await db.rpc('sell_get_my_permissions');
   if(permissionError) throw permissionError;
   currentSellerPermissions=permissions||{key_stock:false,sell_keys:false,view_orders:false,kick_customers:false};
@@ -805,6 +841,7 @@ async function verifyAdmin() {
   // Chỉ Admin mới được hiển thị các công tắc quản trị toàn cục.
   $('shopSiteControlPanel')?.classList.remove('hidden');
   $('sellerFullAccessPanel')?.classList.remove('hidden');
+  $('shopPublicAlertControlPanel')?.classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('hidden'));
   $('sellMonitorNav').classList.add('hidden');
   $('sellMonitor').classList.add('hidden');
@@ -814,6 +851,7 @@ async function verifyAdmin() {
   $('sellKeyStockNav').classList.add('hidden');
   await loadDashboard();
   await refreshShopSiteControl().catch(e=>message('Không tải được trạng thái Shop: '+(e.message||String(e)),true));
+  await refreshShopPublicAlertControl().catch(e=>message('Không tải được trạng thái cảnh báo Shop: '+(e.message||String(e)),true));
   await refreshSellerFullAccessControl().catch(e=>message('Không tải được trạng thái quyền Seller: '+(e.message||String(e)),true));
   subscribeAdminRealtime();
   startDashboardAutoRefresh();
