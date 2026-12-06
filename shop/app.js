@@ -660,21 +660,27 @@ function showShopMaintenance(messageText){
   try{db.auth.signOut();}catch(_){}
 }
 let shopPublicAlertChannel=null;
-function renderShopPublicAlert(enabled){
+function renderShopPublicAlert(enabled,message){
  const alert=document.getElementById("shopPublicErrorAlert");
  if(!alert)return;
  alert.hidden=!enabled;
+ const text=alert.querySelector("p");
+ if(text&&typeof message==="string")text.textContent=message;
 }
 async function refreshShopPublicAlert(){
- const {data,error}=await db.rpc("get_shop_public_alert_status");
- if(error)throw error;
- renderShopPublicAlert(data===true);
+ const [state,messageResult]=await Promise.all([
+  db.rpc("get_shop_public_alert_status"),
+  db.rpc("get_shop_public_alert_message")
+ ]);
+ if(state.error)throw state.error;
+ if(messageResult.error)throw messageResult.error;
+ renderShopPublicAlert(state.data===true,messageResult.data||"");
 }
 function subscribeShopPublicAlert(){
  if(shopPublicAlertChannel)return;
  shopPublicAlertChannel=db.channel("shop-public-error-alert")
   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"shop_public_alert_control"},payload=>{
-   renderShopPublicAlert(payload.new?.is_enabled===true);
+   renderShopPublicAlert(payload.new?.is_enabled===true,payload.new?.alert_message||'');
   })
   .subscribe(status=>{
    if(status==="SUBSCRIBED")refreshShopPublicAlert().catch(e=>console.warn("Không cập nhật được cảnh báo Shop",e));
