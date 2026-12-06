@@ -435,3 +435,10 @@ body{animation:none!important}
 .shop-public-error-alert strong{display:block;font-size:12px;letter-spacing:1.2px;color:#ffd7dc}
 .shop-public-error-alert p{margin:4px 0 0;font-size:clamp(14px,2.3vw,18px);font-weight:900;letter-spacing:.4px;text-shadow:0 1px 5px #0008}
 @keyframes shopAlertPulse{0%,100%{box-shadow:0 0 12px #ff1d3d55,0 0 26px #ff1d3d22}50%{box-shadow:0 0 20px #ff1d3d99,0 0 38px #ff1d3d55}}
+
+/* Thông báo hoàn tất màu xanh do Admin điều khiển */
+.shop-green-completion-notice{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:15px 18px;border:1px solid #35d878;border-radius:14px;background:linear-gradient(100deg,#07351f,#0b4a2b 55%,#07351f);color:#eafff0;box-shadow:0 0 20px #22c55e35,inset 0 0 18px #22c55e12}
+.shop-green-completion-notice[hidden]{display:none!important}
+.shop-green-completion-notice>span{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#22c55e;color:#052e16;font-size:21px;font-weight:900;box-shadow:0 0 14px #22c55e88}
+.shop-green-completion-notice p{margin:0;color:#d8ffe4;font-size:clamp(11px,1.5vw,14px);font-weight:900;line-height:1.65;letter-spacing:.25px;text-shadow:0 0 9px #22c55e44}
+@media(max-width:560px){.shop-green-completion-notice{gap:10px;padding:12px}.shop-green-completion-notice>span{flex-basis:28px;width:28px;height:28px}}
