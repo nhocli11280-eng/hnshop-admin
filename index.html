@@ -353,6 +353,12 @@ tr:hover td{background:rgba(0,145,220,.055)}
 </div>
 <small style="display:block;margin-top:10px;color:#9bc6df">Admin có thể sửa nội dung tối đa 500 ký tự. Khi cảnh báo đang bật, nội dung mới sẽ cập nhật lên Shop ngay qua Realtime. Chỉ Admin được chỉnh và điều khiển cảnh báo.</small>
 </div>
+<div class="panel" id="shopGreenNoticeControlPanel" style="margin-top:14px;border:1px solid rgba(34,197,94,.55)">
+<h3 style="color:#4ade80">Thông báo hoàn tất mã lỗi trên Shop</h3>
+<p id="shopGreenNoticeControlStatus" aria-live="polite">Đang tải trạng thái thông báo...</p>
+<button id="toggleShopGreenNoticeBtn" type="button" class="secondary" disabled>BẬT THÔNG BÁO XANH</button>
+<small style="display:block;margin-top:10px;color:#9bc6df">Khi bật, Shop sẽ hiển thị thông báo màu xanh: “1 MÃ LỖI ĐÃ HOÀN TẤT ,CÒN 1 MÃ LỖI CẦN HOÀN TẤT CÙNG LÚC ĐỂ HOÀN VỀ”. Khi tắt, thông báo được gỡ qua Realtime.</small>
+</div>
 <div class="actions" style="margin-bottom:14px">
 <button id="refreshDashboard" class="secondary" type="button">Làm mới tổng quan</button>
 <span id="dashboardUpdated" style="color:#9bc6df;font-size:13px;align-self:center" aria-live="polite"></span>
@@ -705,6 +711,29 @@ async function run(query) {
  return data;
 }
 
+async function refreshShopGreenNoticeControl(){
+ const status=$('shopGreenNoticeControlStatus'),btn=$('toggleShopGreenNoticeBtn');
+ if(!status||!btn)return;
+ btn.disabled=true;status.textContent='Đang kiểm tra trạng thái thông báo...';
+ const {data,error}=await db.rpc('get_shop_green_notice_status');
+ if(error)throw error;
+ const enabled=data===true;
+ status.textContent=enabled?'ĐANG BẬT — thông báo xanh đang hiển thị trên Shop.':'ĐANG TẮT — Shop không hiển thị thông báo xanh.';
+ btn.textContent=enabled?'TẮT THÔNG BÁO XANH':'BẬT THÔNG BÁO XANH';
+ btn.classList.toggle('danger',enabled);btn.classList.toggle('secondary',!enabled);btn.disabled=false;
+}
+$('toggleShopGreenNoticeBtn').onclick=async()=>{
+ const btn=$('toggleShopGreenNoticeBtn'),enable=btn.textContent==='BẬT THÔNG BÁO XANH';
+ if(!confirm(enable?'Bật thông báo màu xanh trên Shop?':'Tắt thông báo xanh và gỡ khỏi Shop ngay?'))return;
+ btn.disabled=true;
+ try{
+  const {data,error}=await db.rpc('admin_set_shop_green_notice',{p_enabled:enable});
+  if(error)throw error;
+  await refreshShopGreenNoticeControl();
+  message(data?'Đã bật thông báo xanh trên Shop.':'Đã tắt thông báo xanh trên Shop.',false);
+ }catch(e){btn.disabled=false;message('Không thay đổi được thông báo xanh: '+(e.message||String(e)),true);}
+};
+
 async function refreshShopSiteControl(){
  const status=$('shopSiteControlStatus'),btn=$('toggleShopSiteBtn');
  if(!status||!btn)return;
@@ -846,6 +875,7 @@ async function verifyAdmin() {
   $('shopSiteControlPanel')?.classList.add('hidden');
   $('sellerFullAccessPanel')?.classList.add('hidden');
   $('shopPublicAlertControlPanel')?.classList.add('hidden');
+  $('shopGreenNoticeControlPanel')?.classList.add('hidden');
   const {data:permissions,error:permissionError}=await db.rpc('sell_get_my_permissions');
   if(permissionError) throw permissionError;
   currentSellerPermissions=permissions||{key_stock:false,sell_keys:false,view_orders:false,kick_customers:false};
@@ -867,6 +897,7 @@ async function verifyAdmin() {
   $('shopSiteControlPanel')?.classList.remove('hidden');
   $('sellerFullAccessPanel')?.classList.remove('hidden');
   $('shopPublicAlertControlPanel')?.classList.remove('hidden');
+  $('shopGreenNoticeControlPanel')?.classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('hidden'));
   $('sellMonitorNav').classList.add('hidden');
   $('sellMonitor').classList.add('hidden');
@@ -877,6 +908,7 @@ async function verifyAdmin() {
   await loadDashboard();
   await refreshShopSiteControl().catch(e=>message('Không tải được trạng thái Shop: '+(e.message||String(e)),true));
   await refreshShopPublicAlertControl().catch(e=>message('Không tải được trạng thái cảnh báo Shop: '+(e.message||String(e)),true));
+  await refreshShopGreenNoticeControl().catch(e=>message('Không tải được trạng thái thông báo xanh: '+(e.message||String(e)),true));
   await refreshSellerFullAccessControl().catch(e=>message('Không tải được trạng thái quyền Seller: '+(e.message||String(e)),true));
   subscribeAdminRealtime();
   startDashboardAutoRefresh();
