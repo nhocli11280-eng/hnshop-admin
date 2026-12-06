@@ -356,8 +356,13 @@ tr:hover td{background:rgba(0,145,220,.055)}
 <div class="panel" id="shopGreenNoticeControlPanel" style="margin-top:14px;border:1px solid rgba(34,197,94,.55)">
 <h3 style="color:#4ade80">Thông báo hoàn tất mã lỗi trên Shop</h3>
 <p id="shopGreenNoticeControlStatus" aria-live="polite">Đang tải trạng thái thông báo...</p>
+<label for="shopGreenNoticeMessageInput" style="display:block;margin:12px 0 6px;color:#dceeff;font-weight:700">Nội dung thông báo màu xanh hiển thị trên Shop</label>
+<textarea id="shopGreenNoticeMessageInput" maxlength="500" rows="3" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #4ade80;border-radius:9px;background:#101d30;color:#fff;font:inherit;resize:vertical" placeholder="Nhập nội dung thông báo...">1 MÃ LỖI ĐÃ HOÀN TẤT ,CÒN 1 MÃ LỖI CẦN HOÀN TẤT CÙNG LÚC ĐỂ HOÀN VỀ</textarea>
+<div class="actions" style="margin-top:10px">
+<button id="saveShopGreenNoticeMessageBtn" type="button" class="secondary">LƯU NỘI DUNG XANH</button>
 <button id="toggleShopGreenNoticeBtn" type="button" class="secondary" disabled>BẬT THÔNG BÁO XANH</button>
-<small style="display:block;margin-top:10px;color:#9bc6df">Khi bật, Shop sẽ hiển thị thông báo màu xanh: “1 MÃ LỖI ĐÃ HOÀN TẤT ,CÒN 1 MÃ LỖI CẦN HOÀN TẤT CÙNG LÚC ĐỂ HOÀN VỀ”. Khi tắt, thông báo được gỡ qua Realtime.</small>
+</div>
+<small style="display:block;margin-top:10px;color:#9bc6df">Admin có thể sửa nội dung tối đa 500 ký tự. Nếu thông báo đang bật, nội dung mới sẽ cập nhật lên Shop qua Realtime. Khi tắt, thông báo được gỡ khỏi Shop.</small>
 </div>
 <div class="actions" style="margin-bottom:14px">
 <button id="refreshDashboard" class="secondary" type="button">Làm mới tổng quan</button>
@@ -712,16 +717,36 @@ async function run(query) {
 }
 
 async function refreshShopGreenNoticeControl(){
- const status=$('shopGreenNoticeControlStatus'),btn=$('toggleShopGreenNoticeBtn');
+ const status=$('shopGreenNoticeControlStatus'),btn=$('toggleShopGreenNoticeBtn'),input=$('shopGreenNoticeMessageInput');
  if(!status||!btn)return;
  btn.disabled=true;status.textContent='Đang kiểm tra trạng thái thông báo...';
- const {data,error}=await db.rpc('get_shop_green_notice_status');
- if(error)throw error;
- const enabled=data===true;
+ const [state,messageResult]=await Promise.all([
+  db.rpc('get_shop_green_notice_status'),
+  db.rpc('get_shop_green_notice_message')
+ ]);
+ if(state.error)throw state.error;
+ if(messageResult.error)throw messageResult.error;
+ const enabled=state.data===true;
+ if(input)input.value=messageResult.data||'';
  status.textContent=enabled?'ĐANG BẬT — thông báo xanh đang hiển thị trên Shop.':'ĐANG TẮT — Shop không hiển thị thông báo xanh.';
  btn.textContent=enabled?'TẮT THÔNG BÁO XANH':'BẬT THÔNG BÁO XANH';
  btn.classList.toggle('danger',enabled);btn.classList.toggle('secondary',!enabled);btn.disabled=false;
 }
+$('saveShopGreenNoticeMessageBtn').onclick=async()=>{
+ const btn=$('saveShopGreenNoticeMessageBtn'),input=$('shopGreenNoticeMessageInput');
+ const value=(input?.value||'').trim();
+ if(!value){message('Vui lòng nhập nội dung thông báo xanh.',true);return;}
+ if(value.length>500){message('Nội dung thông báo tối đa 500 ký tự.',true);return;}
+ if(!confirm('Lưu nội dung thông báo màu xanh mới cho Shop?'))return;
+ btn.disabled=true;
+ try{
+  const {data,error}=await db.rpc('admin_update_shop_green_notice_message',{p_message:value});
+  if(error)throw error;
+  if(input)input.value=data||value;
+  message('Đã lưu nội dung thông báo xanh. '+(document.getElementById('shopGreenNoticeControlStatus')?.textContent.includes('ĐANG BẬT')?'Shop sẽ nhận nội dung mới ngay.':'Khi bật thông báo, Shop sẽ hiển thị nội dung này.'),false);
+ }catch(e){message('Không lưu được nội dung thông báo xanh: '+(e.message||String(e)),true);}
+ finally{btn.disabled=false;}
+};
 $('toggleShopGreenNoticeBtn').onclick=async()=>{
  const btn=$('toggleShopGreenNoticeBtn'),enable=btn.textContent==='BẬT THÔNG BÁO XANH';
  if(!confirm(enable?'Bật thông báo màu xanh trên Shop?':'Tắt thông báo xanh và gỡ khỏi Shop ngay?'))return;
