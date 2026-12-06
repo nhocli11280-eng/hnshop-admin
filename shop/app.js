@@ -687,20 +687,27 @@ function subscribeShopPublicAlert(){
   });
 }
 let shopGreenNoticeChannel=null;
-function renderShopGreenNotice(enabled){
+function renderShopGreenNotice(enabled,message){
  const notice=document.getElementById("shopGreenCompletionNotice");
- if(notice)notice.hidden=!enabled;
+ if(!notice)return;
+ notice.hidden=!enabled;
+ const text=notice.querySelector("p");
+ if(text&&typeof message==="string")text.textContent=message;
 }
 async function refreshShopGreenNotice(){
- const {data,error}=await db.rpc("get_shop_green_notice_status");
- if(error)throw error;
- renderShopGreenNotice(data===true);
+ const [state,messageResult]=await Promise.all([
+  db.rpc("get_shop_green_notice_status"),
+  db.rpc("get_shop_green_notice_message")
+ ]);
+ if(state.error)throw state.error;
+ if(messageResult.error)throw messageResult.error;
+ renderShopGreenNotice(state.data===true,messageResult.data||"");
 }
 function subscribeShopGreenNotice(){
  if(shopGreenNoticeChannel)return;
  shopGreenNoticeChannel=db.channel("shop-green-completion-notice")
   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"shop_green_notice_control"},payload=>{
-   renderShopGreenNotice(payload.new?.is_enabled===true);
+   renderShopGreenNotice(payload.new?.is_enabled===true,payload.new?.notice_message||"");
   })
   .subscribe(status=>{
    if(status==="SUBSCRIBED")refreshShopGreenNotice().catch(e=>console.warn("Không cập nhật được thông báo xanh",e));
